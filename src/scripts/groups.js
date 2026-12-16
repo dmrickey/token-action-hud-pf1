@@ -42,7 +42,7 @@ export const GROUP_MAP = {
             items: { id: 'combat-items', name: 'PF1.Subtypes.Item.attack.item.many', filter: (item) => item.type === 'attack' && item.subType === 'item' },
             equipment: { id: 'combat-equipment', name: 'PF1.Inventory.Category.equipment', filter: (item) => item.type === 'equipment' && item.system.showInCombat },
             consumable: { id: 'combat-consumable', name: 'PF1.Inventory.Category.consumable', filter: (item) => item.type === 'consumable' && item.system.showInCombat },
-            miscFeat: { id: 'combat-miscFeat', name: 'PF1.Features', filter: (item) => item.type === 'feat' && item.subType === 'misc' && item.system.showInCombat },
+            miscFeat: { id: 'combat-miscFeat', name: 'PF1.Feature.many', filter: (item) => item.type === 'feat' && item.subType === 'misc' && item.system.showInCombat },
             miscellaneous: { id: 'combat-miscellaneous', name: 'PF1.Subtypes.Item.attack.misc.many', filter: (item) => item.type === 'attack' && item.subType === 'misc' },
 
             other: {
@@ -175,7 +175,7 @@ export const GROUP_MAP = {
         name: 'categories.utility',
         groups: {
             rest: { id: 'utility-rest', name: 'PF1.Rest.Verb' },
-            token: { id: 'utility-token', name: 'Token' },
+            token: { id: 'utility-token', name: 'DOCUMENT.Token' },
             utility: { id: 'utility-utility', name: 'categories.utility' },
         },
     },

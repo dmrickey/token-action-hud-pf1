@@ -51,4 +51,15 @@ export class Utils {
     static getToken(tokenId) {
         return canvas.tokens.placeables.find((token) => token.id === tokenId)
     }
+
+    static getCombatants(combat, tokens, actor) {
+        if (!combat) return [];
+
+        if (tokens.length) {
+            const documents = new Set(tokens.filter((token) => token.actor).map((token) => token.document));
+            return combat.combatants.filter((combatant) => documents.has(combatant.token));
+        }
+
+        return actor?.id ? combat.combatants.filter((combatant) => combatant.actor === actor) : [];
+    }
 }

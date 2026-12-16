@@ -119,11 +119,13 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
 
         async #_buildCombat() {
             const { groups } = GROUP_MAP.combat;
+            const { actor, tokens, isMulti, combatants } = this.actorData;
+            const [combatant] = combatants;
 
             let meleeMod, rangedMod;
 
-            if (this.actorData.isSingle) {
-                const { abilities, attributes, traits } = this.actorData.actor.system;
+            if (!isMulti) {
+                const { abilities, attributes, traits } = actor.system;
                 const { attack } = attributes;
                 const sizeModifier = pf1.config.sizeMods[traits.size.base]
                 const baseBonus = attack.shared + attack.general;
@@ -141,12 +143,12 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             }, {
                 id: 'combat-bab',
                 encodedValue: this.#_encodeData(ROLL_TYPE.bab),
-                info1: this.#modToInfo(this.actorData.actor.system.attributes.bab.total),
+                info1: this.#modToInfo(actor.system.attributes.bab.total),
                 name: Utils.localize('PF1.BAB.Abbr'),
             }, {
                 id: 'combat-cmb',
                 encodedValue: this.#_encodeData(ROLL_TYPE.cmb),
-                info1: this.#modToInfo(this.actorData.actor.system.attributes.cmb.total),
+                info1: this.#modToInfo(actor.system.attributes.cmb.total),
                 name: Utils.localize('PF1.CMB.Abbr'),
             }, {
                 id: 'combat-melee',
@@ -162,23 +164,27 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 id: 'combat-initiative',
                 name: Utils.localize('PF1.Initiative.Label'),
                 encodedValue: this.#_encodeData(ROLL_TYPE.initiative),
-                cssClass: this.actorData.inCombat ? 'active' : '',
-                info1: [null, undefined].includes(this.actorData.combatant.initiative)
-                    ? this.#modToInfo(this.actorData.actor.system.attributes.init.total)
-                    : { text: this.actorData.combatant.initiative },
+                cssClass: combatant ? 'active' : '',
+                info1: [null, undefined].includes(combatant?.initiative)
+                    ? this.#modToInfo(actor.system.attributes.init.total)
+                    : { text: combatant.initiative },
             }];
 
             if (game.user.isGM) {
-                const action = this.actorData.inCombat ? {
-                    id: 'combat-removeFromCombat',
-                    name: Utils.localize('COMBAT.CombatantRemove'),
-                    encodedValue: this.#_encodeData(ROLL_TYPE.removeFromCombat),
-                } : {
-                    id: 'combat-addToCombat',
-                    name: Utils.localize('COMBAT.CombatantCreate'),
-                    encodedValue: this.#_encodeData(ROLL_TYPE.addToCombat),
-                };
-                basicActions.push(action);
+                if (!combatant || tokens.some((token) => token.actor && !token.document.inCombat)) {
+                    basicActions.push({
+                        id: 'combat-addToCombat',
+                        name: Utils.localize('COMBATANT.ACTIONS.Create'),
+                        encodedValue: this.#_encodeData(ROLL_TYPE.addToCombat),
+                    });
+                }
+                if (combatant) {
+                    basicActions.push({
+                        id: 'combat-removeFromCombat',
+                        name: Utils.localize('COMBATANT.ACTIONS.Remove'),
+                        encodedValue: this.#_encodeData(ROLL_TYPE.removeFromCombat),
+                    });
+                }
             }
 
             if (this.actorData.isCurrentCombatant) {
@@ -191,7 +197,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
 
             this.addActions(basicActions, groups.base);
 
-            if (this.actorData.isMulti) {
+            if (isMulti) {
                 return;
             }
 
