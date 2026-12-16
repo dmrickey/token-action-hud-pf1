@@ -9,8 +9,8 @@ export class Utils {
             ? (game.i18n.localize(myKey) === myKey ? game.i18n.localize(key) : game.i18n.localize(myKey))
             : (game.i18n.format(myKey, opts) === myKey ? game.i18n.format(key, opts) : game.i18n.format(myKey, opts));
 
-        if (value === myKey) {
-            console.error(`Missing localization for key: ${myKey}`);
+        if ([key, myKey].includes(value)) {
+            console.error(`Missing localization for key: ${key} // ${myKey}`);
         }
 
         return value;

@@ -142,12 +142,12 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 id: 'combat-bab',
                 encodedValue: this.#_encodeData(ROLL_TYPE.bab),
                 info1: this.#modToInfo(this.actorData.actor.system.attributes.bab.total),
-                name: Utils.localize('PF1.BABAbbr'),
+                name: Utils.localize('PF1.BAB.Abbr'),
             }, {
                 id: 'combat-cmb',
                 encodedValue: this.#_encodeData(ROLL_TYPE.cmb),
                 info1: this.#modToInfo(this.actorData.actor.system.attributes.cmb.total),
-                name: Utils.localize('PF1.CMBAbbr'),
+                name: Utils.localize('PF1.CMB.Abbr'),
             }, {
                 id: 'combat-melee',
                 encodedValue: this.#_encodeData(ROLL_TYPE.melee),
@@ -160,7 +160,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 name: Utils.localize('PF1.Ranged'),
             }, {
                 id: 'combat-initiative',
-                name: Utils.localize('PF1.Initiative'),
+                name: Utils.localize('PF1.Initiative.Label'),
                 encodedValue: this.#_encodeData(ROLL_TYPE.initiative),
                 cssClass: this.actorData.inCombat ? 'active' : '',
                 info1: [null, undefined].includes(this.actorData.combatant.initiative)
