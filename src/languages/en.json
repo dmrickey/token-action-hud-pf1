@@ -6,6 +6,7 @@
             "categorizeSkillsDisabled": "Group Skills",
             "categorizeSkillsEnabled": "Ungroup Skills",
             "displayDefenses": "Display Defenses",
+            "genericCombatManeuver": "Generic CMB",
             "openSettings": "Open Settings",
             "openTokenConfig": "Open Token Config",
             "toggleSkipDisabled": "Skip Dialogs is Disabled",
@@ -16,6 +17,7 @@
         },
         "categories": {
             "activeBuffActions": "Active Buff Actions",
+            "combatManeuvers": "Combat Maneuvers",
             "makeInvisible": "Make Invisible",
             "makeVisible": "Make Visible",
             "utility": "Utility"

@@ -146,11 +146,6 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 info1: this.#modToInfo(actor.system.attributes.bab.total),
                 name: Utils.localize('PF1.BAB.Abbr'),
             }, {
-                id: 'combat-cmb',
-                encodedValue: this.#_encodeData(ROLL_TYPE.cmb),
-                info1: this.#modToInfo(actor.system.attributes.cmb.total),
-                name: Utils.localize('PF1.CMB.Abbr'),
-            }, {
                 id: 'combat-melee',
                 encodedValue: this.#_encodeData(ROLL_TYPE.melee),
                 info1: this.#modToInfo(meleeMod),
@@ -196,6 +191,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             }
 
             this.addActions(basicActions, groups.base);
+            this.#_buildCombatManeuvers(groups.base);
 
             if (isMulti) {
                 return;
@@ -206,6 +202,33 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 .map(([_, g]) => g)
                 .map((group) => this.#_buildFilteredItemActions(group, Settings.showPassiveInventory));
             await Promise.all(builds);
+        }
+
+        #_buildCombatManeuvers(parentGroup) {
+            const { actor, actors } = this.actorData;
+            if (actors.every((actor) => actor.system.config?.noManeuvers)) return;
+
+            const group = {
+                id: 'combat-maneuvers',
+                name: Utils.localize('categories.combatManeuvers'),
+                type: 'system-derived',
+            };
+            const maneuvers = pf1.registry.actions.maneuver.map(({ id, img, name }) => ({
+                id: `combat-cmb-${id}`,
+                img,
+                name,
+                encodedValue: this.#_encodeData(ROLL_TYPE.cmb, id),
+            }));
+            const collator = pf1.utils.i18n.sortCollator;
+            maneuvers.sort((a, b) => collator.compare(a.name, b.name));
+
+            this.addGroup(group, parentGroup);
+            this.addActions([{
+                id: 'combat-cmb',
+                name: Utils.localize('actions.genericCombatManeuver'),
+                encodedValue: this.#_encodeData(ROLL_TYPE.cmb),
+                info1: this.#modToInfo(actor.system.attributes.cmb.total),
+            }, ...maneuvers], group);
         }
 
         #knownBuffTypeMap = {

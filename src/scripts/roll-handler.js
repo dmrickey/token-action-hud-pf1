@@ -49,7 +49,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     else await this.#_rollBuff();
                     break;
                 case ROLL_TYPE.casterLevel: this.actorData.isMulti ? this.#logInvalidMulti(action) : await actor.system?.spells?.[book]?.rollCasterLevel({ skipDialog: this.skipActionDialog }); break;
-                case ROLL_TYPE.cmb: await Promise.all(actors.map((actor) => actor.rollAttack({ maneuver: true, skipDialog: this.skipActionDialog }))); break;
+                case ROLL_TYPE.cmb: await this.#_rollCombatManeuver(actionId); break;
                 case ROLL_TYPE.concentration: this.actorData.isMulti ? this.#logInvalidMulti(action) : await actor.system?.spells?.[book]?.rollConcentration({ skipDialog: this.skipActionDialog }); break;
                 case ROLL_TYPE.condition: await Promise.all(actors.map((actor) => actor.setCondition(actionId, enable))); break;
                 case ROLL_TYPE.defenses: await this.#_displayDefenses(); break;
@@ -82,6 +82,16 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             const { actor, tokens } = this.actorData;
             await this.#_ensureCombatants(actor, tokens);
             Hooks.callAll('forceUpdateTokenActionHud');
+        }
+
+        async #_rollCombatManeuver(actionId) {
+            // PF1 uses an unregistered maneuver ID for a single, untyped CMB roll.
+            const maneuver = actionId ?? 'string forces "melee cmb"';
+            // const maneuver = actionId ?? null;
+            const skipDialog = this.skipActionDialog;
+            await Promise.all(this.actorData.actors
+                .filter((actor) => !actor.system.config?.noManeuvers)
+                .map((actor) => actor.rollAttack({ maneuver, skipDialog })));
         }
 
         async #_rollInitiative() {
