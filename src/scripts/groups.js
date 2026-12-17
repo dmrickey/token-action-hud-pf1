@@ -49,10 +49,8 @@ export const GROUP_MAP = {
                 id: 'combat-other',
                 name: 'PF1.Other',
                 filter: (item) => {
-                    Object.entries(GROUP_MAP.combat.groups)
-                        .filter(([key, _]) => key !== 'other' && key !== 'base')
-                        .map(([_, value]) => value.filter)
-                        .every((filter) => !filter(item));
+                    return (item.type === 'attack' || item.system.showInCombat) && Object.entries(GROUP_MAP.combat.groups)
+                        .every(([key, group]) => key === 'other' || key === 'base' || !group.filter(item));
                 },
             },
         },
@@ -91,10 +89,8 @@ export const GROUP_MAP = {
                 id: 'inventory-other',
                 name: 'PF1.Other',
                 filter: (item) => {
-                    Object.entries(GROUP_MAP.inventory.groups)
-                        .filter(([key, _]) => key !== 'other')
-                        .map(([_, value]) => value.filter)
-                        .every((filter) => !filter(item));
+                    return item.isPhysical && Object.entries(GROUP_MAP.inventory.groups)
+                        .every(([key, group]) => key === 'other' || !group.filter(item));
                 },
             },
         },
@@ -119,10 +115,8 @@ export const GROUP_MAP = {
                 id: 'features-other',
                 name: 'PF1.Other',
                 filter: (item) => {
-                    Object.entries(GROUP_MAP.features.groups)
-                        .filter(([key, _]) => key !== 'other')
-                        .map(([_, value]) => value.filter)
-                        .every((filter) => !filter(item));
+                    return item.type === 'feat' && Object.entries(GROUP_MAP.features.groups)
+                        .every(([key, group]) => key === 'other' || !group.filter(item));
                 },
             },
         },
@@ -167,7 +161,7 @@ export const GROUP_MAP = {
         id: 'other',
         name: 'PF1.Other',
         groups: {
-            other: { id: 'other-other', name: 'PF1.Other', filter: (item) => !handledItemTypes.includes(item.type) },
+            other: { id: 'other-other', name: 'PF1.Other', filter: (item) => !item.isPhysical && !handledItemTypes.includes(item.type) },
         },
     },
     utility: {

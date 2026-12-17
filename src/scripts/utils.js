@@ -40,7 +40,7 @@ export class Utils {
      * @returns {object}      The item
      */
     static getItem(actor, itemId) {
-        return actor.items.get(itemId)
+        return actor?.items.get(itemId)
     }
 
     /**

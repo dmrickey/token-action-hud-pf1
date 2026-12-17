@@ -92,10 +92,10 @@ export class RollHandlerActorData extends ActionBuilderActorData {
         super({ actor, token });
 
         if (itemId) {
-            this.item = Utils.getItem(actor, action.actionId);
+            this.item = Utils.getItem(actor, itemId);
 
             if (subActionId) {
-                this.subAction = this.item.actions.find((a) => a.id === subActionId);
+                this.subAction = this.item?.actions?.get(subActionId);
             }
         }
 

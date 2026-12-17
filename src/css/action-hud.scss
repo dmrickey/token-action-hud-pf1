@@ -1,14 +1,17 @@
 #token-action-hud {
-    .charged {
+    .pf-icon.pf-battery-pack {
         align-items: center;
         display: flex;
         font-size: .65rem;
 
         &:before {
-            content: '';
-            font-family: 'RPGAwesome';
             margin: .2rem;
             scale: 1.25;
+
+        }
+
+        &.item-info:before {
+            margin-block-end: .1rem;
         }
     }
 

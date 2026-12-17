@@ -37,31 +37,39 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             const action = JSON.parse(encodedValue);
             this.actorData = new RollHandlerActorData(action);
 
-            const { actionId, actor, actors, book, enable, rollType, tokens } = this.actorData;
+            const { actionId, actor, actors, book, enable, item, rollType, subAction, tokens } = this.actorData;
 
             switch (rollType) {
                 case ROLL_TYPE.abilityCheck: await Promise.all(actors.map((actor) => actor.rollAbilityTest(actionId, { skipDialog: this.skipActionDialog }))); break;
                 case ROLL_TYPE.addToCombat: await this.#_addToCombat(); break;
                 case ROLL_TYPE.bab: await Promise.all(actors.map((actor) => actor.rollBAB({ skipDialog: this.skipActionDialog }))); break;
-                case ROLL_TYPE.buff: this.actorData.isMulti ? this.#logInvalidMulti(action) : await this.#_rollBuff(); break;
-                case ROLL_TYPE.casterLevel: this.actorData.isMulti ? this.#logInvalidMulti(action) : await actor.rollCL(book, { skipDialog: this.skipActionDialog }); break;
+                case ROLL_TYPE.buff:
+                    if (this.actorData.isMulti) this.#logInvalidMulti(action);
+                    else if (!item) this.#logInvalidAction(action);
+                    else await this.#_rollBuff();
+                    break;
+                case ROLL_TYPE.casterLevel: this.actorData.isMulti ? this.#logInvalidMulti(action) : await actor.system?.spells?.[book]?.rollCasterLevel({ skipDialog: this.skipActionDialog }); break;
                 case ROLL_TYPE.cmb: await Promise.all(actors.map((actor) => actor.rollAttack({ maneuver: true, skipDialog: this.skipActionDialog }))); break;
-                case ROLL_TYPE.concentration: this.actorData.isMulti ? this.#logInvalidMulti(action) : await actor.rollConcentration(book, { skipDialog: this.skipActionDialog }); break;
+                case ROLL_TYPE.concentration: this.actorData.isMulti ? this.#logInvalidMulti(action) : await actor.system?.spells?.[book]?.rollConcentration({ skipDialog: this.skipActionDialog }); break;
                 case ROLL_TYPE.condition: await Promise.all(actors.map((actor) => actor.setCondition(actionId, enable))); break;
-                case ROLL_TYPE.defenses: await Promise.all(tokens.map((token) => token.actor.displayDefenseCard({ token }))); break;
+                case ROLL_TYPE.defenses: await this.#_displayDefenses(); break;
                 case ROLL_TYPE.endTurn: this.actorData.isMulti ? this.#logInvalidMulti(action) : await this.#_endTurn(); break;
                 case ROLL_TYPE.initiative: await this.#_rollInitiative(); break;
-                case ROLL_TYPE.item: this.actorData.isMulti ? this.#logInvalidMulti(action) : await this.#_rollItem(); break;
+                case ROLL_TYPE.item:
+                    if (this.actorData.isMulti) this.#logInvalidMulti(action);
+                    else if (!item || (action.subActionId && !subAction)) this.#logInvalidAction(action);
+                    else await this.#_rollItem();
+                    break;
                 case ROLL_TYPE.makeInvisible: await this.#_makeInvisible(); break;
                 case ROLL_TYPE.makeVisible: await this.#_makeVisible(); break;
                 case ROLL_TYPE.melee: await Promise.all(actors.map((actor) => actor.rollAttack({ skipDialog: this.skipActionDialog, ranged: false }))); break;
                 case ROLL_TYPE.openSettings: await this.#_openSettings(); break;
-                case ROLL_TYPE.openTokenConfig: tokens.map((token) => new TokenConfig(token.document).render(true)); break;
+                case ROLL_TYPE.openTokenConfig: await Promise.all(tokens.map((token) => token.document.sheet.render({ force: true }))); break;
                 case ROLL_TYPE.ranged: await Promise.all(actors.map((actor) => actor.rollAttack({ skipDialog: this.skipActionDialog, ranged: true }))); break;
                 case ROLL_TYPE.removeFromCombat: await this.#_removeFromCombat(); break;
                 case ROLL_TYPE.rest: await this.#_rest(); break;
                 case ROLL_TYPE.save: await Promise.all(actors.map((actor) => actor.rollSavingThrow(actionId, { skipDialog: this.skipActionDialog }))); break;
-                case ROLL_TYPE.skill: await Promise.all(actors.map((actor) => actor.rollSkill(actionId, { skipDialog: this.skipActionDialog }))); break;
+                case ROLL_TYPE.skill: await Promise.all(actors.filter((actor) => actor.skills.has(actionId)).map((actor) => actor.rollSkill(actionId, { skipDialog: this.skipActionDialog }))); break;
                 case ROLL_TYPE.toggleSkip: await this.#_toggleSkipDialog(); break;
                 case ROLL_TYPE.toggleTahGrid: await this.#_toggleTahGrid(); break;
                 case ROLL_TYPE.toggleCategorizeSkills: await this.#_toggleCategorizeSkills(); break;
@@ -123,6 +131,17 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             }
         }
 
+        async #_displayDefenses() {
+            const { actor, tokens } = this.actorData;
+            if (tokens.length) {
+                await Promise.all(tokens.filter((token) => token.actor)
+                    .map((token) => token.actor.displayDefenseCard({ token: token.document })));
+            }
+            else {
+                await actor.displayDefenseCard?.();
+            }
+        }
+
         async #_makeVisible() {
             const updates = this.actorData.tokens
                 .filter((token) => token.document.hidden)
@@ -138,8 +157,8 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
         }
 
         async #_openSettings() {
-            const settingsWindow = new SettingsConfig();
-            await settingsWindow.render(true);
+            const settingsWindow = game.settings.sheet;
+            await settingsWindow.render({ force: true });
             settingsWindow.changeTab(MODULE.ID, 'categories');
         }
 
@@ -156,7 +175,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
         }
 
         async #_rest() {
-            pf1.utils.party.rest({ actors: this.actorData.actors });
+            await pf1.utils.party.rest({ actors: this.actorData.actors });
         }
 
         async #_rollBuff() {
@@ -174,29 +193,13 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             const { item, subAction } = this.actorData;
 
             if (this.isRightClick) {
-                if (subAction) {
-                    const app = new pf1.applications.component.ItemActionSheet(subAction);
-                    app.render(true);
-                    return;
-                }
-                item.sheet.render(true, { focus: true });
-                return;
+                await (subAction ?? item).sheet.render({ force: true, focus: true });
             }
-
-            if (subAction) {
-                item.use({ actionID: subAction.id, skipDialog: this.skipActionDialog });
-            }
-            else if (Utils.getItemActions(item).size === 1) {
-                const actionId = Utils.getItemActions(item)[0].id;
-                item.use({ actionID: actionId, skipDialog: this.skipActionDialog });
+            else if (subAction || item.hasAction) {
+                await item.use({ actionId: subAction?.id, skipDialog: this.skipActionDialog });
             }
             else {
-                if (item.hasAction || item.getScriptCalls("use").length) {
-                    item.use({ skipDialog: this.skipActionDialog });
-                }
-                else {
-                    item.displayCard();
-                }
+                await item.displayCard();
             }
         }
 
@@ -211,7 +214,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
         }
 
         async #_toggleCategorizeSkills() {
-            const current = Settings.toggleCategorizeSkills();
+            await Settings.toggleCategorizeSkills();
             Hooks.callAll('forceUpdateTokenActionHud');
         }
 

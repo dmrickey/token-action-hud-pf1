@@ -286,36 +286,39 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
 
         async #_buildSkills() {
             const skillGroup = GROUP_MAP.skills.groups.skills;
+            const { actor, actors, isMulti } = this.actorData;
 
-            const actorSkills = this.actorData.isMulti
-                ? new Collection((await pf1.utils.internal.getSkillSet()).map(skill => [skill.system.identifier, skill]))
-                : this.actorData.actor.skills;
+            const actorSkills = isMulti
+                ? new Map((await pf1.utils.internal.getSkillSet()).map((skill) => [skill.system.fullIdentifier, skill]))
+                : actor.skills;
 
             const skills = [];
             const subs = {};
-            actorSkills.contents.forEach(skill => {
-                if (Settings.hideUntrainedSkills && skill.system.rt && !skill.system.rank) {
-                    return;
+            const hideUntrained = Settings.hideUntrainedSkills;
+            for (const skill of actorSkills.values()) {
+                const id = skill.system.fullIdentifier;
+                const available = isMulti ? actors.map((actor) => actor.skills.get(id)).filter(Boolean) : [skill];
+                if (!available.length || (hideUntrained && available.every(({ system }) => system.rt && !system.rank))) {
+                    continue;
                 }
 
-                const isGroupedSkill = skill.system.parentSkill || skill.system.subskills;
                 const data = {
-                    id: skill.system.identifier,
-                    cssClass: this.actorData.isSingle && skill.system.rt && !skill.system.rank ? 'action-nulled-out' : '',
-                    encodedValue: this.#_encodeData(ROLL_TYPE.skill, skill.system.identifier),
+                    id,
+                    cssClass: !isMulti && skill.system.rt && !skill.system.rank ? 'action-nulled-out' : '',
+                    encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
                     info1: this.#modToInfo(skill.system.mod),
                     name: skill.name,
                 };
 
-                if (Settings.categorizeSkills && isGroupedSkill) {
-                    const parentId = skill.system.parentSkill ? skill.system.parentSkill.system.identifier : skill.system.identifier;
+                const parentId = skill.system.grouping || (skill.system.subskills ? id : null);
+                if (Settings.categorizeSkills && parentId && actorSkills.has(parentId)) {
                     subs[parentId] ||= [];
                     subs[parentId].push(data);
                 }
                 else {
                     skills.push(data);
                 }
-            });
+            }
 
             Object.entries(subs).forEach(([parentId, subSkills]) => {
                 subSkills.sort((a, b) =>
@@ -325,20 +328,9 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                                 ? -1 : 1
                 );
 
-                if (subSkills[0].id !== parentId) {
-                    const parent = actorSkills.get(parentId);
-                    subSkills.unshift({
-                        id: `categorized-${parentId}`,
-                        cssClass: parent.system.rt && !parent.system.rank ? 'action-nulled-out' : '',
-                        encodedValue: this.#_encodeData(ROLL_TYPE.skill, parentId),
-                        info1: this.#modToInfo(parent.system.mod),
-                        name: parent.name,
-                    });
-                }
-
                 const subSkillGroup = {
                     id: `${skillGroup.id}-${parentId}`,
-                    name: subSkills[0].name,
+                    name: actorSkills.get(parentId).name,
                     type: 'system-derived',
                 };
 
@@ -443,7 +435,8 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                         break;
                     case 'onlyRemaining':
                     default:
-                        prepFilter = (spell) => spell.canUse && (!spellbook.spontaneous || spell.system.level === 0 || !!spell.spellbook.levels[spell.system.level]?.value);
+                        prepFilter = (spell) => spell.canUse && (!spellbook.spontaneous || spell.system.atWill
+                            || spell.system.usesSpellPoints || spell.system.level === 0 || !!spellbook.levels[spell.system.level]?.value);
                         break;
                 }
 
@@ -457,7 +450,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     };
 
                     const spellLevel = spellbook.levels[level];
-                    if (level && spellbook.spontaneous && spellLevel.max) {
+                    if (level && spellbook.spontaneous && !spellbook.spellPoints.enabled && spellLevel?.max) {
                         levelGroup.info1 = { text: `${spellLevel.value || 0}/${spellLevel.max}` };
                     }
 
@@ -491,7 +484,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 const unusable = this.actorData.unusableItems.filter(filter);
                 const itemGroup = {
                     id: `${parentGroup.id}-unusable`,
-                    name: Utils.localize('PF1.ActivationTypePassive'),
+                    name: Utils.localize('PF1.Activation.Types.passive.many'),
                     type: 'system-derived',
                 };
                 this.addGroup(itemGroup, parentGroup);
@@ -536,11 +529,11 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             const info2 = (_item) => ({});
 
             itemChargeInfo ??= (item) => item.maxCharges && item.maxCharges !== Number.POSITIVE_INFINITY
-                ? { text: `${item.charges}/${item.maxCharges}`, class: 'charged' }
+                ? { text: `${item.charges}/${item.maxCharges}`, class: 'pf-icon pf-battery-pack item-info' }
                 : {};
             actionChargeInfo ??= async (action) => {
                 const { self } = action.uses;
-                const cost = await action.getChargeCost();
+                const cost = (await action.getChargeCost())?.total;
                 const values = [];
                 if (cost) {
                     values.push(cost);
@@ -548,7 +541,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 if (action.isSelfCharged && self.max) {
                     values.push(`${self.value}/${self.max}`)
                 }
-                return { text: values.join(', '), class: 'charged' };
+                return values.length ? { text: values.join(', '), class: 'pf-icon pf-battery-pack' } : {};
             }
 
             const mapItemToAction = (item, idType) => ({
