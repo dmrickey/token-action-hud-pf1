@@ -26,6 +26,20 @@
             "tokenActionHud": "Token Action HUD",
             "utility": "Utility"
         },
+        "tooltips": {
+            "rest": "Open the rest dialog.",
+            "makeVisible": "Reveal the selected tokens.",
+            "makeInvisible": "Hide the selected tokens.",
+            "openTokenConfig": "Open configuration for the selected tokens.",
+            "toggleSkip": "Toggle whether PF1 shows a dialog before rolling.",
+            "openPf1Settings": "Open Pathfinder 1e system settings.",
+            "toggleTahGrid": "Toggle grid alignment for the HUD.",
+            "openSettings": "Open Token Action HUD PF1 settings.",
+            "toggleUntrainedSkills": "Show or hide skills that require training and have no ranks.",
+            "toggleCategorizeSkills": "Group subskills under their parent skills or display them in the main list.",
+            "toggleFullSubskillNames": "Switch between names like Wind and Perform (Wind).",
+            "noUsesRemaining": "No uses remaining"
+        },
         "settings": {
             "actionLayout": {
                 "name": "Layout Type",

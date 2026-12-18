@@ -69,6 +69,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             const rest = {
                 id: 'util-rest',
                 name: Utils.localize('PF1.Rest.Verb'),
+                tooltip: { content: Utils.localize('tooltips.rest') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.rest),
             }
             this.addActions([rest], groups.rest);
@@ -80,10 +81,12 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 tokenActions.push(isHidden ? {
                     id: 'util-makeVisible',
                     name: Utils.localize('actions.makeVisible'),
+                    tooltip: { content: Utils.localize('tooltips.makeVisible') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.makeVisible),
                 } : {
                     id: 'util-makeInvisible',
                     name: Utils.localize('actions.makeInvisible'),
+                    tooltip: { content: Utils.localize('tooltips.makeInvisible') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.makeInvisible),
                 });
             }
@@ -94,6 +97,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 tokenActions.push({
                     id: 'util-openTokenConfig',
                     name: Utils.localize('actions.openTokenConfig'),
+                    tooltip: { content: Utils.localize('tooltips.openTokenConfig') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.openTokenConfig),
                 });
             };
@@ -103,22 +107,26 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             this.addActions([{
                 id: 'util-toggleSkip',
                 name: Utils.localize(skipDialogs ? 'actions.toggleSkipEnabled' : 'actions.toggleSkipDisabled'),
+                tooltip: { content: Utils.localize('tooltips.toggleSkip') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.toggleSkip),
                 cssClass: skipDialogs ? ' active' : '',
             }, {
                 id: 'util-openPf1Settings',
                 name: Utils.localize('actions.openSettings'),
+                tooltip: { content: Utils.localize('tooltips.openPf1Settings') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.openPf1Settings),
             }], groups.pf1Settings);
 
             const tahActions = [{
                 id: 'util-toggleTahGrid',
                 name: Utils.localize('actions.toggleTahGrid'),
+                tooltip: { content: Utils.localize('tooltips.toggleTahGrid') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.toggleTahGrid),
                 cssClass: Settings.tahGrid ? ' active' : '',
             }, {
                 id: 'util-openSettings',
                 name: Utils.localize('actions.openSettings'),
+                tooltip: { content: Utils.localize('tooltips.openSettings') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.openSettings),
             }];
             this.addActions(tahActions, groups.tahSettings);
@@ -401,10 +409,12 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 utils.push(areHidden ? {
                     id: 'util-makeVisible',
                     name: Utils.localize('actions.toggleUntrainedSkillsDisabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleUntrainedSkills') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleUntrainedSkills),
                 } : {
                     id: 'util-makeInvisible',
                     name: Utils.localize('actions.toggleUntrainedSkillsEnabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleUntrainedSkills') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleUntrainedSkills),
                 });
 
@@ -412,16 +422,19 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 utils.push(showGrouped ? {
                     id: 'util-groupSkills',
                     name: Utils.localize('actions.categorizeSkillsEnabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleCategorizeSkills') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleCategorizeSkills),
                 } : {
                     id: 'util-ungroupSkills',
                     name: Utils.localize('actions.categorizeSkillsDisabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleCategorizeSkills') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleCategorizeSkills),
                 });
 
                 utils.push({
                     id: 'util-toggleFullSubskillNames',
                     name: Utils.localize(showFullSubskillNames ? 'actions.useShortSubskillName' : 'actions.useFullSubskillName'),
+                    tooltip: { content: Utils.localize('tooltips.toggleFullSubskillNames') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleFullSubskillNames),
                 });
 
@@ -618,22 +631,28 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 return values.length ? { text: values.join(', '), class: 'pf-icon pf-battery-pack' } : {};
             }
 
-            const itemActionCssClass = (item, action) => {
-                if (item.type === 'spell'
-                    && (!this.#_isPreparedSpell(item) || !item.canUse || (item.charges <= 0 && item.hasFiniteCharges))) {
-                    return 'subtle';
-                }
+            const itemActionStatus = (item, action) => {
+                const isSpell = item.type === 'spell';
+                if (isSpell && !this.#_isPreparedSpell(item)) return { cssClass: 'subtle' };
 
+                const spellExpended = isSpell && item.charges <= 0 && (!item.canUse || item.hasFiniteCharges);
                 const itemExpended = item.isCharged && item.charges <= 0;
                 const actions = action ? [action] : Utils.getItemActions(item);
-                const expended = actions.length ? actions.every((entry) =>
+                const actionsExpended = actions.length ? actions.every((entry) =>
                     (itemExpended || (entry.isSelfCharged && entry.uses.self.value <= 0)) && entry.autoDeductCharges
                 ) : itemExpended;
-                return expended ? 'subtle' : '';
+                if (spellExpended || actionsExpended) {
+                    return {
+                        cssClass: 'subtle',
+                        tooltip: { content: Utils.localize('tooltips.noUsesRemaining') },
+                    };
+                }
+
+                return isSpell && !item.canUse ? { cssClass: 'subtle' } : {};
             };
 
             const mapItemToAction = (item, idType) => ({
-                cssClass: itemActionCssClass(item),
+                ...itemActionStatus(item),
                 id: `${item.id}-${idType}-${item.id}`,
                 img: item.img,
                 name: item.name,
@@ -643,7 +662,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 info3: itemChargeInfo(item),
             });
             const mapSubActionToAction = async (item, action, idType, { name } = { name: action.name }) => ({
-                cssClass: itemActionCssClass(item, action),
+                ...itemActionStatus(item, action),
                 id: `${idType}-${item.id}-${action.id}`,
                 img: action.img || item.img,
                 name,

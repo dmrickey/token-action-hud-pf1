@@ -40,3 +40,9 @@
         font-size: 1rem;
     }
 }
+
+#tooltip.tah-tooltip,
+.locked-tooltip.tah-tooltip {
+    text-align: center;
+    text-wrap: balance;
+}
