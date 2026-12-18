@@ -318,6 +318,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             const skills = [];
             const subs = {};
             const hideUntrained = Settings.hideUntrainedSkills;
+            const showFullSubskillNames = Settings.showFullSubskillNames;
             for (const skill of actorSkills.values()) {
                 const id = skill.system.fullIdentifier;
                 const available = isMulti ? actors.map((actor) => actor.skills.get(id)).filter(Boolean) : [skill];
@@ -330,7 +331,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     cssClass: !isMulti && skill.system.rt && !skill.system.rank ? 'action-nulled-out' : '',
                     encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
                     info1: this.#modToInfo(skill.system.mod),
-                    name: skill.name,
+                    name: showFullSubskillNames && skill.system.grouping ? skill.system.fullName : skill.name,
                 };
 
                 const parentId = skill.system.grouping || (skill.system.subskills ? id : null);
@@ -387,6 +388,12 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     id: 'util-ungroupSkills',
                     name: Utils.localize('actions.categorizeSkillsDisabled'),
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleCategorizeSkills),
+                });
+
+                utils.push({
+                    id: 'util-toggleFullSubskillNames',
+                    name: Utils.localize(showFullSubskillNames ? 'actions.useShortSubskillName' : 'actions.useFullSubskillName'),
+                    encodedValue: this.#_encodeData(ROLL_TYPE.toggleFullSubskillNames),
                 });
 
                 this.addActions(utils, GROUP_MAP.skills.groups.utils);

@@ -10,6 +10,7 @@ const keys = {
     categorizeSkills: 'categorizeSkills',
     hideUntrainedSkills: 'hideUntrainedSkills',
     migrationVersion: 'migrationVersion',
+    showFullSubskillNames: 'showFullSubskillNames',
     showModifiers: 'showModifiers',
     showPassiveFeatures: 'showPassiveFeatures',
     showPassiveInventory: 'showPassiveInventory',
@@ -45,6 +46,11 @@ export function register(updateFunc) {
         },
         [keys.hideUntrainedSkills]: {
             default: false,
+            type: Boolean,
+        },
+        [keys.showFullSubskillNames]: {
+            default: false,
+            scope: 'user',
             type: Boolean,
         },
         [keys.showPassiveFeatures]: {
@@ -92,6 +98,10 @@ export class Settings {
 
     static get hideUntrainedSkills() {
         return Settings.#getSetting(keys.hideUntrainedSkills);
+    }
+
+    static get showFullSubskillNames() {
+        return Settings.#getSetting(keys.showFullSubskillNames);
     }
 
     static get migrationVersion() {
@@ -142,6 +152,11 @@ export class Settings {
     static async toggleCategorizeSkills() {
         const current = Settings.categorizeSkills;
         await Settings.#setSetting(keys.categorizeSkills, !current);
+    }
+
+    static async toggleFullSubskillNames() {
+        const current = Settings.showFullSubskillNames;
+        await Settings.#setSetting(keys.showFullSubskillNames, !current);
     }
 
     static async toggleUntrainedSkills() {

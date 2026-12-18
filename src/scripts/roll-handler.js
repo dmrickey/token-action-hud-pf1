@@ -73,6 +73,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 case ROLL_TYPE.toggleSkip: await this.#_toggleSkipDialog(); break;
                 case ROLL_TYPE.toggleTahGrid: await this.#_toggleTahGrid(); break;
                 case ROLL_TYPE.toggleCategorizeSkills: await this.#_toggleCategorizeSkills(); break;
+                case ROLL_TYPE.toggleFullSubskillNames: await this.#_toggleFullSubskillNames(); break;
                 case ROLL_TYPE.toggleUntrainedSkills: await this.#_toggleUntrainedSkills(); break;
                 default: this.#logInvalidAction(action); break;
             }
@@ -225,6 +226,11 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
 
         async #_toggleCategorizeSkills() {
             await Settings.toggleCategorizeSkills();
+            Hooks.callAll('forceUpdateTokenActionHud');
+        }
+
+        async #_toggleFullSubskillNames() {
+            await Settings.toggleFullSubskillNames();
             Hooks.callAll('forceUpdateTokenActionHud');
         }
 

@@ -13,7 +13,9 @@
             "toggleSkipEnabled": "Skip Dialogs is Enabled",
             "toggleTahGrid": "Toggle Grid",
             "toggleUntrainedSkillsDisabled": "Show Untrained Skills",
-            "toggleUntrainedSkillsEnabled": "Hide Untrained Skills"
+            "toggleUntrainedSkillsEnabled": "Hide Untrained Skills",
+            "useFullSubskillName": "Use Full Name",
+            "useShortSubskillName": "Use Short Name"
         },
         "categories": {
             "activeBuffActions": "Active Buff Actions",
@@ -39,6 +41,10 @@
             "hideUntrainedSkills": {
                 "name": "Hide Untrained Skills",
                 "hint": "When enabled (not default), skills that require tranining for which you have no ranks will be hidden."
+            },
+            "showFullSubskillNames": {
+                "name": "Show Full Subskill Names",
+                "hint": "Show the parent skill in subskill button names, such as Perform (Wind)."
             },
             "showModifiers": {
                 "name": "Show Modifiers",

@@ -43,5 +43,6 @@ export const ROLL_TYPE = {
     toggleSkip: 'toggleSkip',
     toggleTahGrid: 'toggleTahGrid',
     toggleCategorizeSkills: 'toggleCategorizeSkills',
+    toggleFullSubskillNames: 'toggleFullSubskillNames',
     toggleUntrainedSkills: 'toggleUntrainedSkills',
 };
