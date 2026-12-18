@@ -131,16 +131,9 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
 
             let meleeMod, rangedMod;
 
-            if (!isMulti) {
-                const { abilities, attributes, traits } = actor.system;
-                const { attack } = attributes;
-                const sizeModifier = pf1.config.sizeMods[traits.size.base]
-                const baseBonus = attack.shared + attack.general;
-                const meleeAbility = abilities[attack.meleeAbility]?.mod ?? 0;
-                const rangedAbility = abilities[attack.rangedAbility]?.mod ?? 0;
-
-                meleeMod = baseBonus + attack.melee + meleeAbility + sizeModifier;
-                rangedMod = baseBonus + attack.ranged + rangedAbility + sizeModifier;
+            if (!isMulti && Settings.showModifiers) {
+                meleeMod = this.#_getAttackModifier(actor, false);
+                rangedMod = this.#_getAttackModifier(actor, true);
             }
 
             const basicActions = [{
@@ -209,6 +202,30 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 .map(([_, g]) => g)
                 .map((group) => this.#_buildFilteredItemActions(group, Settings.showPassiveInventory));
             await Promise.all(builds);
+        }
+
+        #_getAttackModifier(actor, ranged) {
+            const { meleeAbility, rangedAbility } = actor.system.attributes.attack;
+            const action = new pf1.models.components.Action({
+                name: Utils.localize(ranged ? 'PF1.Ranged' : 'PF1.Melee'),
+                actionType: ranged ? 'rwak' : 'mwak',
+                ability: { attack: ranged ? rangedAbility : meleeAbility },
+                activation: { type: 'attack', unchained: { type: 'attack' } },
+            });
+            const item = new Item.implementation({
+                name: Utils.localize('TYPES.Item.weapon'),
+                type: 'attack',
+                system: { actions: [action.toObject()] },
+            }, { parent: actor });
+
+            // Use the character sheet preview so building the HUD does not execute the attack.
+            const [attack] = item.defaultAction.getAttacks({
+                full: false,
+                resolve: true,
+                conditionals: true,
+                bonuses: true,
+            });
+            return attack.bonus;
         }
 
         #_buildCombatManeuvers(parentGroup) {
