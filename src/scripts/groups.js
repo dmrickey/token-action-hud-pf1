@@ -170,7 +170,8 @@ export const GROUP_MAP = {
         groups: {
             rest: { id: 'utility-rest', name: 'PF1.Rest.Verb' },
             token: { id: 'utility-token', name: 'DOCUMENT.Token' },
-            utility: { id: 'utility-utility', name: 'categories.utility' },
+            pf1Settings: { id: 'utility-pf1Settings', name: 'categories.pf1' },
+            tahSettings: { id: 'utility-utility', name: 'categories.tokenActionHud' },
         },
     },
 };

@@ -7,6 +7,8 @@
             "categorizeSkillsEnabled": "Ungroup Skills",
             "displayDefenses": "Display Defenses",
             "genericCombatManeuver": "Generic CMB",
+            "makeInvisible": "Make Invisible",
+            "makeVisible": "Make Visible",
             "openSettings": "Open Settings",
             "openTokenConfig": "Open Token Config",
             "toggleSkipDisabled": "Skip Dialogs is Disabled",
@@ -20,8 +22,8 @@
         "categories": {
             "activeBuffActions": "Active Buff Actions",
             "combatManeuvers": "Combat Maneuvers",
-            "makeInvisible": "Make Invisible",
-            "makeVisible": "Make Visible",
+            "pf1": "PF1",
+            "tokenActionHud": "Token Action HUD",
             "utility": "Utility"
         },
         "settings": {

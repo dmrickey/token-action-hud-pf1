@@ -79,11 +79,11 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     .every((token) => token.document.hidden);
                 tokenActions.push(isHidden ? {
                     id: 'util-makeVisible',
-                    name: Utils.localize('categories.makeVisible'),
+                    name: Utils.localize('actions.makeVisible'),
                     encodedValue: this.#_encodeData(ROLL_TYPE.makeVisible),
                 } : {
                     id: 'util-makeInvisible',
-                    name: Utils.localize('categories.makeInvisible'),
+                    name: Utils.localize('actions.makeInvisible'),
                     encodedValue: this.#_encodeData(ROLL_TYPE.makeInvisible),
                 });
             }
@@ -99,22 +99,29 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             };
             this.addActions(tokenActions, groups.token);
 
-            const utilActions = [{
+            const skipDialogs = Settings.pf1SkipActionDialogs;
+            this.addActions([{
+                id: 'util-toggleSkip',
+                name: Utils.localize(skipDialogs ? 'actions.toggleSkipEnabled' : 'actions.toggleSkipDisabled'),
+                encodedValue: this.#_encodeData(ROLL_TYPE.toggleSkip),
+                cssClass: skipDialogs ? ' active' : '',
+            }, {
+                id: 'util-openPf1Settings',
+                name: Utils.localize('actions.openSettings'),
+                encodedValue: this.#_encodeData(ROLL_TYPE.openPf1Settings),
+            }], groups.pf1Settings);
+
+            const tahActions = [{
                 id: 'util-toggleTahGrid',
                 name: Utils.localize('actions.toggleTahGrid'),
                 encodedValue: this.#_encodeData(ROLL_TYPE.toggleTahGrid),
                 cssClass: Settings.tahGrid ? ' active' : '',
             }, {
-                id: 'util-toggleSkip',
-                name: Utils.localize(Settings.pf1SkipActionDialogs ? 'actions.toggleSkipEnabled' : 'actions.toggleSkipDisabled'),
-                encodedValue: this.#_encodeData(ROLL_TYPE.toggleSkip),
-                cssClass: Settings.pf1SkipActionDialogs ? ' active' : '',
-            }, {
                 id: 'util-openSettings',
                 name: Utils.localize('actions.openSettings'),
                 encodedValue: this.#_encodeData(ROLL_TYPE.openSettings),
             }];
-            this.addActions(utilActions, groups.utility);
+            this.addActions(tahActions, groups.tahSettings);
         }
 
         async #_buildCombat() {

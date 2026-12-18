@@ -63,7 +63,8 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 case ROLL_TYPE.makeInvisible: await this.#_makeInvisible(); break;
                 case ROLL_TYPE.makeVisible: await this.#_makeVisible(); break;
                 case ROLL_TYPE.melee: await Promise.all(actors.map((actor) => actor.rollAttack({ skipDialog: this.skipActionDialog, ranged: false }))); break;
-                case ROLL_TYPE.openSettings: await this.#_openSettings(); break;
+                case ROLL_TYPE.openSettings: await this.#_openSettings(MODULE.ID); break;
+                case ROLL_TYPE.openPf1Settings: await this.#_openSettings('system'); break;
                 case ROLL_TYPE.openTokenConfig: await Promise.all(tokens.map((token) => token.document.sheet.render({ force: true }))); break;
                 case ROLL_TYPE.ranged: await Promise.all(actors.map((actor) => actor.rollAttack({ skipDialog: this.skipActionDialog, ranged: true }))); break;
                 case ROLL_TYPE.removeFromCombat: await this.#_removeFromCombat(); break;
@@ -167,10 +168,10 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             await canvas.scene.updateEmbeddedDocuments("Token", updates);
         }
 
-        async #_openSettings() {
+        async #_openSettings(category) {
             const settingsWindow = game.settings.sheet;
             await settingsWindow.render({ force: true });
-            settingsWindow.changeTab(MODULE.ID, 'categories');
+            settingsWindow.changeTab(category, 'categories');
         }
 
         async #_removeFromCombat() {
