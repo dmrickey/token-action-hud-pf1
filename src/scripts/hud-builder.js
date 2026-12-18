@@ -355,7 +355,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
 
                 const data = {
                     id,
-                    cssClass: !isMulti && skill.system.rt && !skill.system.rank ? 'action-nulled-out' : '',
+                    cssClass: !isMulti && skill.system.rt && !skill.system.rank ? 'subtle action-nulled-out' : '',
                     encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
                     info1: this.#modToInfo(skill.system.mod),
                     name: showFullSubskillNames && skill.system.grouping ? skill.system.fullName : skill.name,
@@ -444,6 +444,8 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             this.addActions(actions, GROUP_MAP.conditions.groups.conditions);
         }
 
+        #_isPreparedSpell = ({ system }) => system.atWill || system.preparation.max > 0;
+
         async #_buildSpells() {
             if (this.actorData.isMulti) {
                 return;
@@ -484,7 +486,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 ];
                 this.addActions(basicActions, spellbookGroup);
 
-                const isPrepared = ({ system }) => system.atWill || system.preparation.max > 0;
+                const isPrepared = this.#_isPreparedSpell;
                 let prepFilter;
                 switch (Settings.spellPreparation) {
                     case 'allSpells':
@@ -616,7 +618,22 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 return values.length ? { text: values.join(', '), class: 'pf-icon pf-battery-pack' } : {};
             }
 
+            const itemActionCssClass = (item, action) => {
+                if (item.type === 'spell'
+                    && (!this.#_isPreparedSpell(item) || !item.canUse || (item.charges <= 0 && item.hasFiniteCharges))) {
+                    return 'subtle';
+                }
+
+                const itemExpended = item.isCharged && item.charges <= 0;
+                const actions = action ? [action] : Utils.getItemActions(item);
+                const expended = actions.length ? actions.every((entry) =>
+                    (itemExpended || (entry.isSelfCharged && entry.uses.self.value <= 0)) && entry.autoDeductCharges
+                ) : itemExpended;
+                return expended ? 'subtle' : '';
+            };
+
             const mapItemToAction = (item, idType) => ({
+                cssClass: itemActionCssClass(item),
                 id: `${item.id}-${idType}-${item.id}`,
                 img: item.img,
                 name: item.name,
@@ -626,6 +643,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 info3: itemChargeInfo(item),
             });
             const mapSubActionToAction = async (item, action, idType, { name } = { name: action.name }) => ({
+                cssClass: itemActionCssClass(item, action),
                 id: `${idType}-${item.id}-${action.id}`,
                 img: action.img || item.img,
                 name,
