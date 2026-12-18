@@ -484,13 +484,14 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 ];
                 this.addActions(basicActions, spellbookGroup);
 
+                const isPrepared = ({ system }) => system.atWill || system.preparation.max > 0;
                 let prepFilter;
                 switch (Settings.spellPreparation) {
                     case 'allSpells':
                         prepFilter = (_spell) => true;
                         break;
                     case 'allPrepared':
-                        prepFilter = (spell) => !!spell.maxCharges || spell.canUse;
+                        prepFilter = isPrepared;
                         break;
                     case 'onlyRemaining':
                     default:
@@ -520,7 +521,19 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                         : { text: spell.maxCharges === Number.POSITIVE_INFINITY ? '' : `${spell.charges}/${spell.maxCharges}` };
 
                     const levelSpells = bookSpells.filter((item) => item.system.level === level);
-                    await this.#_addItemActions(levelSpells, levelGroup, { itemChargeInfo, actionChargeInfo: () => ({}) });
+                    const actionOptions = { itemChargeInfo, actionChargeInfo: () => ({}) };
+                    await this.#_addItemActions(levelSpells.filter(isPrepared), levelGroup, actionOptions);
+
+                    const unprepared = levelSpells.filter((spell) => !isPrepared(spell));
+                    if (unprepared.length) {
+                        const unpreparedGroup = {
+                            id: `${levelGroup.id}-unprepared`,
+                            name: Utils.localize('PF1.Unprepared'),
+                            type: 'system-derived',
+                        };
+                        this.addGroup(unpreparedGroup, levelGroup);
+                        await this.#_addItemActions(unprepared, unpreparedGroup, actionOptions);
+                    }
                 }
             }
         }
