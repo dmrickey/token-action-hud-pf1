@@ -322,16 +322,19 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 ? new Map((await pf1.utils.internal.getSkillSet()).map((skill) => [skill.system.fullIdentifier, skill]))
                 : actor.skills;
 
-            const skills = [];
-            const subs = {};
             const hideUntrained = Settings.hideUntrainedSkills;
             const showFullSubskillNames = Settings.showFullSubskillNames;
-            for (const skill of actorSkills.values()) {
+            const visibleSkills = Array.from(actorSkills.values()).filter((skill) => {
                 const id = skill.system.fullIdentifier;
                 const available = isMulti ? actors.map((actor) => actor.skills.get(id)).filter(Boolean) : [skill];
-                if (!available.length || (hideUntrained && available.every(({ system }) => system.rt && !system.rank))) {
-                    continue;
-                }
+                return available.some(({ system }) => !hideUntrained || !system.rt || system.rank);
+            });
+            const parentsWithChildren = new Set(visibleSkills.map((skill) => skill.system.grouping).filter(Boolean));
+
+            const skills = [];
+            const subs = {};
+            for (const skill of visibleSkills) {
+                const id = skill.system.fullIdentifier;
 
                 const data = {
                     id,
@@ -341,7 +344,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     name: showFullSubskillNames && skill.system.grouping ? skill.system.fullName : skill.name,
                 };
 
-                const parentId = skill.system.grouping || (skill.system.subskills ? id : null);
+                const parentId = skill.system.grouping || (skill.system.subskills && parentsWithChildren.has(id) ? id : null);
                 if (Settings.categorizeSkills && parentId && actorSkills.has(parentId)) {
                     subs[parentId] ||= [];
                     subs[parentId].push(data);
@@ -351,13 +354,15 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 }
             }
 
-            Object.entries(subs).forEach(([parentId, subSkills]) => {
-                subSkills.sort((a, b) =>
-                    a.id === parentId
-                        ? -1 : b.id === parentId
-                            ? 1 : a.name < b.name
-                                ? -1 : 1
-                );
+            const collator = pf1.utils.i18n.sortCollator;
+            const subSkillGroups = Object.entries(subs).sort(([a], [b]) =>
+                collator.compare(actorSkills.get(a).name, actorSkills.get(b).name)
+            );
+            subSkillGroups.forEach(([parentId, subSkills]) => {
+                subSkills.sort((a, b) => {
+                    const parentOrder = Number(b.id === parentId) - Number(a.id === parentId);
+                    return parentOrder || collator.compare(a.name, b.name);
+                });
 
                 const subSkillGroup = {
                     id: `${skillGroup.id}-${parentId}`,
@@ -369,7 +374,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 this.addActions(subSkills, subSkillGroup);
             });
 
-            skills.sort((a, b) => a.name < b.name ? -1 : 1);
+            skills.sort((a, b) => collator.compare(a.name, b.name));
             this.addActions(skills, skillGroup);
 
             // add skill utilities

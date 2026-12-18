@@ -51,7 +51,7 @@ export class ActionBuilderActorData {
             this.actor.items
                 ? this.actor.items
                     .filter((item) => item.canUse && item.actions?.size)
-                    .sort((a, b) => a.name < b.name ? -1 : 1)
+                    .sort((a, b) => pf1.utils.i18n.sortCollator.compare(a.name, b.name))
                 : [];
     }
 
@@ -61,7 +61,7 @@ export class ActionBuilderActorData {
             this.actor.items
                 ? this.actor.items
                     .filter((item) => !item.canUse || !item.actions?.size)
-                    .sort((a, b) => a.name < b.name ? -1 : 1)
+                    .sort((a, b) => pf1.utils.i18n.sortCollator.compare(a.name, b.name))
                 : [];
     }
 
