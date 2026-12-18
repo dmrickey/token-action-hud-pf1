@@ -10,10 +10,10 @@ const keys = {
     categorizeSkills: 'categorizeSkills',
     hideUntrainedSkills: 'hideUntrainedSkills',
     migrationVersion: 'migrationVersion',
+    showFullSubskillNames: 'showFullSubskillNames',
     showModifiers: 'showModifiers',
     showPassiveFeatures: 'showPassiveFeatures',
     showPassiveInventory: 'showPassiveInventory',
-    simplifySkillNames: 'simplifySkillNames',
     spellPreparation: 'spellPreparation',
 };
 
@@ -48,16 +48,17 @@ export function register(updateFunc) {
             default: false,
             type: Boolean,
         },
+        [keys.showFullSubskillNames]: {
+            default: false,
+            scope: 'user',
+            type: Boolean,
+        },
         [keys.showPassiveFeatures]: {
             default: false,
             type: Boolean,
         },
         [keys.showPassiveInventory]: {
             default: false,
-            type: Boolean,
-        },
-        [keys.simplifySkillNames]: {
-            default: true,
             type: Boolean,
         },
         [keys.spellPreparation]: {
@@ -99,26 +100,16 @@ export class Settings {
         return Settings.#getSetting(keys.hideUntrainedSkills);
     }
 
+    static get showFullSubskillNames() {
+        return Settings.#getSetting(keys.showFullSubskillNames);
+    }
+
     static get migrationVersion() {
         return Settings.#getSetting(keys.migrationVersion);
     }
 
     static set migrationVersion(version) {
         Settings.#setSetting(keys.migrationVersion, version);
-    }
-
-    /**
-     * @returns {boolean} Simplifies skill names to only the name in parenthesis
-     */
-    static get simplifySkillNames() {
-        return Settings.#getSetting(keys.simplifySkillNames);
-    }
-
-    /**
-     * @returns {boolean} Simplifies skill names to only the name in parenthesis
-     */
-    static set simplifySkillNames(value) {
-        return Settings.#setSetting(keys.simplifySkillNames, value);
     }
 
     /**
@@ -156,6 +147,16 @@ export class Settings {
     static async toggleTahGrid() {
         const current = Settings.tahGrid;
         await Settings.#setSetting('grid', !current, 'token-action-hud-core');
+    }
+
+    static async toggleCategorizeSkills() {
+        const current = Settings.categorizeSkills;
+        await Settings.#setSetting(keys.categorizeSkills, !current);
+    }
+
+    static async toggleFullSubskillNames() {
+        const current = Settings.showFullSubskillNames;
+        await Settings.#setSetting(keys.showFullSubskillNames, !current);
     }
 
     static async toggleUntrainedSkills() {

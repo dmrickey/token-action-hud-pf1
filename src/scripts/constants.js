@@ -34,6 +34,7 @@ export const ROLL_TYPE = {
     makeVisible: 'makeVisible',
     melee: 'melee',
     openSettings: 'openSettings',
+    openPf1Settings: 'openPf1Settings',
     openTokenConfig: 'openTokenConfig',
     ranged: 'ranged',
     removeFromCombat: 'removeFromCombat',
@@ -42,5 +43,7 @@ export const ROLL_TYPE = {
     skill: 'skill',
     toggleSkip: 'toggleSkip',
     toggleTahGrid: 'toggleTahGrid',
+    toggleCategorizeSkills: 'toggleCategorizeSkills',
+    toggleFullSubskillNames: 'toggleFullSubskillNames',
     toggleUntrainedSkills: 'toggleUntrainedSkills',
 };

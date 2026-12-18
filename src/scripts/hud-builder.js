@@ -23,21 +23,23 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 return;
             }
 
-            this.#_buildSkills();
-            this.#_buildSaves();
-            this.#_buildChecks();
-            this.#_buildConditions();
+            await Promise.all([
+                this.#_buildSkills(),
+                this.#_buildSaves(),
+                this.#_buildChecks(),
+                this.#_buildConditions(),
 
-            await this.#_buildCombat();
-            await this.#_buildBuffs();
-            await this.#_buildInventory();
-            await this.#_buildSpells();
-            await this.#_buildFeatures();
-            await this.#_buildOtherItems();
-            this.#_buildUtils();
+                this.#_buildCombat(),
+                this.#_buildBuffs(),
+                this.#_buildInventory(),
+                this.#_buildSpells(),
+                this.#_buildFeatures(),
+                this.#_buildOtherItems(),
+                this.#_buildUtils(),
+            ]);
         }
 
-        #_buildChecks() {
+        async #_buildChecks() {
             const saves = Object.keys(pf1.config.abilities);
 
             const actions = saves.map((key) => ({
@@ -49,24 +51,25 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             this.addActions(actions, GROUP_MAP.checks.groups.checks);
         }
 
-        #_buildSaves() {
+        async #_buildSaves() {
             const saves = Object.keys(pf1.config.savingThrows);
 
             const actions = saves.map((key) => ({
                 id: `save-${key}`,
                 encodedValue: this.#_encodeData(ROLL_TYPE.save, key),
                 info1: this.#modToInfo(this.actorData.actor.system.attributes.savingThrows[key].total),
-                name: pf1.config.savingThrows[key],
+                name: pf1.config.savingThrows[key].label,
             }));
             this.addActions(actions, GROUP_MAP.saves.groups.saves);
         }
 
-        #_buildUtils() {
+        async #_buildUtils() {
             const { groups } = GROUP_MAP.utility;
 
             const rest = {
                 id: 'util-rest',
-                name: Utils.localize('PF1.Rest'),
+                name: Utils.localize('PF1.Rest.Verb'),
+                tooltip: { content: Utils.localize('tooltips.rest') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.rest),
             }
             this.addActions([rest], groups.rest);
@@ -77,11 +80,13 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     .every((token) => token.document.hidden);
                 tokenActions.push(isHidden ? {
                     id: 'util-makeVisible',
-                    name: Utils.localize('categories.makeVisible'),
+                    name: Utils.localize('actions.makeVisible'),
+                    tooltip: { content: Utils.localize('tooltips.makeVisible') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.makeVisible),
                 } : {
                     id: 'util-makeInvisible',
-                    name: Utils.localize('categories.makeInvisible'),
+                    name: Utils.localize('actions.makeInvisible'),
+                    tooltip: { content: Utils.localize('tooltips.makeInvisible') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.makeInvisible),
                 });
             }
@@ -92,44 +97,51 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 tokenActions.push({
                     id: 'util-openTokenConfig',
                     name: Utils.localize('actions.openTokenConfig'),
+                    tooltip: { content: Utils.localize('tooltips.openTokenConfig') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.openTokenConfig),
                 });
             };
             this.addActions(tokenActions, groups.token);
 
-            const utilActions = [{
+            const skipDialogs = Settings.pf1SkipActionDialogs;
+            this.addActions([{
+                id: 'util-toggleSkip',
+                name: Utils.localize(skipDialogs ? 'actions.toggleSkipEnabled' : 'actions.toggleSkipDisabled'),
+                tooltip: { content: Utils.localize('tooltips.toggleSkip') },
+                encodedValue: this.#_encodeData(ROLL_TYPE.toggleSkip),
+                cssClass: skipDialogs ? ' active' : '',
+            }, {
+                id: 'util-openPf1Settings',
+                name: Utils.localize('actions.openSettings'),
+                tooltip: { content: Utils.localize('tooltips.openPf1Settings') },
+                encodedValue: this.#_encodeData(ROLL_TYPE.openPf1Settings),
+            }], groups.pf1Settings);
+
+            const tahActions = [{
                 id: 'util-toggleTahGrid',
                 name: Utils.localize('actions.toggleTahGrid'),
+                tooltip: { content: Utils.localize('tooltips.toggleTahGrid') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.toggleTahGrid),
                 cssClass: Settings.tahGrid ? ' active' : '',
             }, {
-                id: 'util-toggleSkip',
-                name: Utils.localize(Settings.pf1SkipActionDialogs ? 'actions.toggleSkipEnabled' : 'actions.toggleSkipDisabled'),
-                encodedValue: this.#_encodeData(ROLL_TYPE.toggleSkip),
-                cssClass: Settings.pf1SkipActionDialogs ? ' active' : '',
-            }, {
                 id: 'util-openSettings',
                 name: Utils.localize('actions.openSettings'),
+                tooltip: { content: Utils.localize('tooltips.openSettings') },
                 encodedValue: this.#_encodeData(ROLL_TYPE.openSettings),
             }];
-            this.addActions(utilActions, groups.utility);
+            this.addActions(tahActions, groups.tahSettings);
         }
 
         async #_buildCombat() {
             const { groups } = GROUP_MAP.combat;
+            const { actor, tokens, isMulti, combatants } = this.actorData;
+            const [combatant] = combatants;
 
             let meleeMod, rangedMod;
 
-            if (this.actorData.isSingle) {
-                const { abilities, attributes, traits } = this.actorData.actor.system;
-                const { attack } = attributes;
-                const sizeModifier = pf1.config.sizeMods[traits.size.base]
-                const baseBonus = attack.shared + attack.general;
-                const meleeAbility = abilities[attack.meleeAbility]?.mod ?? 0;
-                const rangedAbility = abilities[attack.rangedAbility]?.mod ?? 0;
-
-                meleeMod = baseBonus + attack.melee + meleeAbility + sizeModifier;
-                rangedMod = baseBonus + attack.ranged + rangedAbility + sizeModifier;
+            if (!isMulti && Settings.showModifiers) {
+                meleeMod = this.#_getAttackModifier(actor, false);
+                rangedMod = this.#_getAttackModifier(actor, true);
             }
 
             const basicActions = [{
@@ -139,13 +151,8 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             }, {
                 id: 'combat-bab',
                 encodedValue: this.#_encodeData(ROLL_TYPE.bab),
-                info1: this.#modToInfo(this.actorData.actor.system.attributes.bab.total),
-                name: Utils.localize('PF1.BABAbbr'),
-            }, {
-                id: 'combat-cmb',
-                encodedValue: this.#_encodeData(ROLL_TYPE.cmb),
-                info1: this.#modToInfo(this.actorData.actor.system.attributes.cmb.total),
-                name: Utils.localize('PF1.CMBAbbr'),
+                info1: this.#modToInfo(actor.system.attributes.bab.total),
+                name: Utils.localize('PF1.BAB.Abbr'),
             }, {
                 id: 'combat-melee',
                 encodedValue: this.#_encodeData(ROLL_TYPE.melee),
@@ -158,25 +165,29 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 name: Utils.localize('PF1.Ranged'),
             }, {
                 id: 'combat-initiative',
-                name: Utils.localize('PF1.Initiative'),
+                name: Utils.localize('PF1.Initiative.Label'),
                 encodedValue: this.#_encodeData(ROLL_TYPE.initiative),
-                cssClass: this.actorData.inCombat ? 'active' : '',
-                info1: [null, undefined].includes(this.actorData.combatant.initiative)
-                    ? this.#modToInfo(this.actorData.actor.system.attributes.init.total) 
-                    : { text: this.actorData.combatant.initiative },
+                cssClass: combatant ? 'active' : '',
+                info1: [null, undefined].includes(combatant?.initiative)
+                    ? this.#modToInfo(actor.system.attributes.init.total)
+                    : { text: combatant.initiative },
             }];
 
             if (game.user.isGM) {
-                const action = this.actorData.inCombat ? {
-                    id: 'combat-removeFromCombat',
-                    name: Utils.localize('COMBAT.CombatantRemove'),
-                    encodedValue: this.#_encodeData(ROLL_TYPE.removeFromCombat),
-                } : {
-                    id: 'combat-addToCombat',
-                    name: Utils.localize('COMBAT.CombatantCreate'),
-                    encodedValue: this.#_encodeData(ROLL_TYPE.addToCombat),
-                };
-                basicActions.push(action);
+                if (!combatant || tokens.some((token) => token.actor && !token.document.inCombat)) {
+                    basicActions.push({
+                        id: 'combat-addToCombat',
+                        name: Utils.localize('COMBATANT.ACTIONS.Create'),
+                        encodedValue: this.#_encodeData(ROLL_TYPE.addToCombat),
+                    });
+                }
+                if (combatant) {
+                    basicActions.push({
+                        id: 'combat-removeFromCombat',
+                        name: Utils.localize('COMBATANT.ACTIONS.Remove'),
+                        encodedValue: this.#_encodeData(ROLL_TYPE.removeFromCombat),
+                    });
+                }
             }
 
             if (this.actorData.isCurrentCombatant) {
@@ -188,8 +199,9 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             }
 
             this.addActions(basicActions, groups.base);
+            this.#_buildCombatManeuvers(groups.base);
 
-            if (this.actorData.isMulti) {
+            if (isMulti) {
                 return;
             }
 
@@ -200,6 +212,65 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             await Promise.all(builds);
         }
 
+        #_getAttackModifier(actor, ranged) {
+            const { meleeAbility, rangedAbility } = actor.system.attributes.attack;
+            const action = new pf1.models.components.Action({
+                name: Utils.localize(ranged ? 'PF1.Ranged' : 'PF1.Melee'),
+                actionType: ranged ? 'rwak' : 'mwak',
+                ability: { attack: ranged ? rangedAbility : meleeAbility },
+                activation: { type: 'attack', unchained: { type: 'attack' } },
+            });
+            const item = new Item.implementation({
+                name: Utils.localize('TYPES.Item.weapon'),
+                type: 'attack',
+                system: { actions: [action.toObject()] },
+            }, { parent: actor });
+
+            // Use the character sheet preview so building the HUD does not execute the attack.
+            const [attack] = item.defaultAction.getAttacks({
+                full: false,
+                resolve: true,
+                conditionals: true,
+                bonuses: true,
+            });
+            return attack.bonus;
+        }
+
+        #_buildCombatManeuvers(parentGroup) {
+            const { actor, actors } = this.actorData;
+            if (actors.every((actor) => actor.system.config?.noManeuvers)) return;
+
+            const group = {
+                id: 'combat-maneuvers',
+                name: Utils.localize('categories.combatManeuvers'),
+                type: 'system-derived',
+            };
+            const maneuvers = pf1.registry.actions.maneuver.map(({ id, img, name }) => ({
+                id: `combat-cmb-${id}`,
+                img,
+                name,
+                encodedValue: this.#_encodeData(ROLL_TYPE.cmb, id),
+            }));
+            const collator = pf1.utils.i18n.sortCollator;
+            maneuvers.sort((a, b) => collator.compare(a.name, b.name));
+
+            this.addGroup(group, parentGroup);
+            this.addActions([{
+                id: 'combat-cmb',
+                name: Utils.localize('actions.genericCombatManeuver'),
+                encodedValue: this.#_encodeData(ROLL_TYPE.cmb),
+                info1: this.#modToInfo(actor.system.attributes.cmb.total),
+            }, ...maneuvers], group);
+        }
+
+        #knownBuffTypeMap = {
+            'temp': GROUP_MAP.buffs.groups.temporary,
+            'spell': GROUP_MAP.buffs.groups.spell,
+            'item': GROUP_MAP.buffs.groups.item,
+            'feat': GROUP_MAP.buffs.groups.feat,
+            'perm': GROUP_MAP.buffs.groups.permanent,
+            'misc': GROUP_MAP.buffs.groups.miscellaneous,
+        }
         async #_buildBuffs() {
             if (this.actorData.isMulti) {
                 return;
@@ -214,7 +285,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             });
 
             const addBuffs = (subType, group) => {
-                const buffs = this.actorData.buffs
+                const buffs = this.actorData.actor.itemTypes.buff
                     .filter((buff) => buff.subType === subType)
                     .map(mapBuff);
                 this.addActions(buffs, group);
@@ -222,22 +293,19 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
 
             const { groups } = GROUP_MAP.buffs;
 
-            addBuffs('temp', groups.temporary);
-            addBuffs('spell', groups.spell);
-            addBuffs('item', groups.item);
-            addBuffs('feat', groups.feat);
-            addBuffs('perm', groups.permanent);
-            addBuffs('misc', groups.miscellaneous);
+            Object.entries(this.#knownBuffTypeMap).forEach(([subType, group]) => addBuffs(subType, group));
+            Object.keys(pf1.config.buffTypes).filter(x => !Object.keys(this.#knownBuffTypeMap).includes(x)).forEach((subType) => {
+                const group = {
+                    id: `${GROUP_MAP.buffs.id}-${subType}`,
+                    name: pf1.config.buffTypes[subType],
+                    type: 'system-derived',
+                };
+                addBuffs(subType, group);
+            });
 
-            const withActions = this.actorData.buffs
+            const withActions = this.actorData.actor.itemTypes.buff
                 .filter((buff) => buff.isActive && Utils.getItemActions(buff).length > 0);
             await this.#_addItemActions(withActions, groups.actions, { actionLayout: 'onlyActions' });
-
-            // leftovers that could be from other mods or from a change in pf1
-            const otherBuffs = this.actorData.buffs
-                .filter((item) => !['item', 'temp', 'perm', 'misc', 'feat', 'spell'].includes(item.subType))
-                .map(mapBuff);
-            this.addActions(otherBuffs, groups.other);
         }
 
         async #_buildFeatures() {
@@ -246,7 +314,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             }
 
             var builds = Object.values(GROUP_MAP.features.groups)
-                .map((group) => this.#_buildFilteredItemActions(group, Settings.showPassiveInventory));
+                .map((group) => this.#_buildFilteredItemActions(group, Settings.showPassiveFeatures));
             await Promise.all(builds);
         }
 
@@ -255,7 +323,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 return;
             }
 
-            await this.#_buildFilteredItemActions(GROUP_MAP.other.groups.other, Settings.showPassiveFeatures);
+            await this.#_buildFilteredItemActions(GROUP_MAP.other.groups.other, Settings.showPassiveFeatures || Settings.showPassiveInventory);
         }
 
         async #_buildInventory() {
@@ -271,143 +339,68 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
         #toSignedString = (mod) => !mod ? '±0' : mod > 0 ? `+${mod}` : `${mod}`;
         #modToInfo = (mod) => Settings.showModifiers && this.actorData.isSingle ? { class: 'roll-modifier', text: this.#toSignedString(mod) } : undefined;
 
-        #knowledgeSkillIds = ['kar', 'kdu', 'ken', 'kge', 'khi', 'klo', 'kna', 'kno', 'kpl', 'kre'];
-        #_buildSkills() {
+        async #_buildSkills() {
             const skillGroup = GROUP_MAP.skills.groups.skills;
+            const { actor, actors, isMulti } = this.actorData;
 
-            const actorSkills = this.actorData.isMulti
-                ? pf1.config.skills
-                : this.actorData.actor.system.skills;
+            const actorSkills = isMulti
+                ? new Map((await pf1.utils.internal.getSkillSet()).map((skill) => [skill.system.fullIdentifier, skill]))
+                : actor.skills;
 
-            const excludedSkills = game.settings.get('pf1', 'allowBackgroundSkills')
-                ? []
-                : CONFIG.PF1.backgroundOnlySkills;
+            const hideUntrained = Settings.hideUntrainedSkills;
+            const showFullSubskillNames = Settings.showFullSubskillNames;
+            const visibleSkills = Array.from(actorSkills.values()).filter((skill) => {
+                const id = skill.system.fullIdentifier;
+                const available = isMulti ? actors.map((actor) => actor.skills.get(id)).filter(Boolean) : [skill];
+                return available.some(({ system }) => !hideUntrained || !system.rt || system.rank);
+            });
+            const parentsWithChildren = new Set(visibleSkills.map((skill) => skill.system.grouping).filter(Boolean));
 
-            const skillIds = Object.keys(actorSkills).filter((id) => !excludedSkills.includes(id));
+            const skills = [];
+            const subs = {};
+            for (const skill of visibleSkills) {
+                const id = skill.system.fullIdentifier;
 
-            const getParentheticalName = (original) => /\(([^)]+)\)/g.exec(original)?.[1] || original;
+                const data = {
+                    id,
+                    cssClass: !isMulti && skill.system.rt && !skill.system.rank ? 'subtle action-nulled-out' : '',
+                    encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
+                    info1: this.#modToInfo(skill.system.mod),
+                    name: showFullSubskillNames && skill.system.grouping ? skill.system.fullName : skill.name,
+                };
 
-            const nameFilter = (name) => Settings.simplifySkillNames
-                ? getParentheticalName(name)
-                : name;
-
-            if (Settings.categorizeSkills) {
-                const skills = skillIds
-                    .filter((id) => this.actorData.isMulti || Utils.isEmptyObject(actorSkills[id].subSkills || {}))
-                    .filter((id) => !this.#knowledgeSkillIds.includes(id))
-                    .map((id) => ({ id, name: pf1.config.skills[id] || actorSkills[id].name }));
-                const actions = skills
-                    .filter(({ id }) => !Settings.hideUntrainedSkills || !actorSkills[id]?.rt || !!actorSkills[id].rank)
-                    .map(({ id, name }) => ({
-                        id: `skill_${id}`,
-                        cssClass: this.actorData.isSingle && actorSkills[id].rt && !actorSkills[id].rank ? 'action-nulled-out' : '',
-                        encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
-                        info1: this.#modToInfo(actorSkills[id]?.mod),
-                        name: nameFilter(name),
-                    }));
-
-                if (this.actorData.isSingle) {
-                    const subSkillIds = Object.keys(actorSkills).filter((id) => !Utils.isEmptyObject(actorSkills[id].subSkills || {}));
-                    subSkillIds.forEach((id) => {
-                        const currentSubskills = actorSkills[id].subSkills;
-                        const subskillActions = currentSubskills
-                            ? Object.keys(currentSubskills)
-                                .filter((sid) => !Settings.hideUntrainedSkills || !currentSubskills[sid].rt || !!currentSubskills[sid].rank)
-                                .map((sid) => ({
-                                    id: `categorized-${id}.subSkills.${sid}`,
-                                    cssClass: currentSubskills[sid].rt && !currentSubskills[sid].rank ? 'action-nulled-out' : '',
-                                    encodedValue: this.#_encodeData(ROLL_TYPE.skill, `${id}.subSkills.${sid}`),
-                                    info1: this.#modToInfo(currentSubskills[sid].mod),
-                                    name: nameFilter(currentSubskills[sid].name),
-                                }))
-                            : [];
-
-                        if (subskillActions.length) {
-                            const groupedActions =
-                                !Settings.hideUntrainedSkills || !actorSkills[id].rt || !!actorSkills[id].rank
-                                    ? [
-                                        {
-                                            id: `categorized-${id}`,
-                                            cssClass: actorSkills[id].rt && !actorSkills[id].rank ? 'action-nulled-out' : '',
-                                            encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
-                                            info1: this.#modToInfo(actorSkills[id].mod),
-                                            name: nameFilter(pf1.config.skills[id] || actorSkills[id].name),
-                                        },
-                                        ...subskillActions,
-                                    ]
-                                    : subskillActions;
-                            const subSkillGroup = {
-                                id: `${skillGroup.id}-${id}`,
-                                name: groupedActions[0].name,
-                                type: 'system-derived',
-                            };
-                            this.addGroup(subSkillGroup, skillGroup);
-                            this.addActions(groupedActions, subSkillGroup);
-                        }
-                        else {
-                            // if there are no subskills don't categorize it
-                            // (e.g. if the actor doesn't have any specific "perform" skills, then just put the single generic "perform" skill alongside the rest of the non-categorized skills)
-                            if (!Settings.hideUntrainedSkills || !actorSkills[id].rt || !!actorSkills[id].rank) {
-                                actions.push({
-                                    id,
-                                    cssClass: actorSkills[id].rt && !actorSkills[id].rank ? 'action-nulled-out' : '',
-                                    encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
-                                    info1: this.#modToInfo(actorSkills[id].mod),
-                                    name: nameFilter(pf1.config.skills[id] || actorSkills[id].name),
-                                });
-                            }
-                        }
-                    });
+                const parentId = skill.system.grouping || (skill.system.subskills && parentsWithChildren.has(id) ? id : null);
+                if (Settings.categorizeSkills && parentId && actorSkills.has(parentId)) {
+                    subs[parentId] ||= [];
+                    subs[parentId].push(data);
                 }
+                else {
+                    skills.push(data);
+                }
+            }
 
-                const knowledges = this.#knowledgeSkillIds
-                    .filter((id) => !!actorSkills[id] && (!Settings.hideUntrainedSkills || !actorSkills[id].rt || !!actorSkills[id].rank))
-                    .map((id) => ({
-                        id: `categorized-${id}`,
-                        cssClass: this.actorData.isSingle && actorSkills[id].rt && !actorSkills[id].rank ? 'action-nulled-out' : '',
-                        encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
-                        info1: this.#modToInfo(actorSkills[id]?.mod),
-                        name: nameFilter(getParentheticalName(pf1.config.skills[id])),
-                    }));
-                const knowledgeGroupData = {
-                    id: `${skillGroup.id}-knowledge`,
-                    name: Utils.localize('token-action-hud-pf1.knowledge-skills'),
+            const collator = pf1.utils.i18n.sortCollator;
+            const subSkillGroups = Object.entries(subs).sort(([a], [b]) =>
+                collator.compare(actorSkills.get(a).name, actorSkills.get(b).name)
+            );
+            subSkillGroups.forEach(([parentId, subSkills]) => {
+                subSkills.sort((a, b) => {
+                    const parentOrder = Number(b.id === parentId) - Number(a.id === parentId);
+                    return parentOrder || collator.compare(a.name, b.name);
+                });
+
+                const subSkillGroup = {
+                    id: `${skillGroup.id}-${parentId}`,
+                    name: actorSkills.get(parentId).name,
                     type: 'system-derived',
                 };
-                this.addGroup(knowledgeGroupData, skillGroup);
-                this.addActions(knowledges, knowledgeGroupData);
 
-                const sorted = [...actions].sort((a, b) => a.name < b.name ? -1 : 1);
-                this.addActions(sorted, skillGroup);
-            }
-            else {
-                const getSubskills = (key) => actorSkills[key].subSkills
-                    ? Object.keys(actorSkills[key].subSkills).map((s) => ({
-                        id: `${key}.subSkills.${s}`,
-                        ...actorSkills[key].subSkills[s], // rank, name, rt
-                    }))
-                    : [];
-                const skills = [
-                    ...skillIds.map((id) => ({
-                        id,
-                        name: pf1.config.skills[id],
-                        ...actorSkills[id], // rank, name (if it exists overwrite previous), rt
-                    })),
-                    ...skillIds.flatMap(getSubskills),
-                ];
-                const actions = skills
-                    .filter(({ rank, rt }) => !Settings.hideUntrainedSkills || !rt || !!rank)
-                    .map(({ id, name, rt }) => ({
-                        id,
-                        cssClass: this.actorData.isSingle && rt && !actorSkills[id]?.rank ? 'action-nulled-out' : '',
-                        encodedValue: this.#_encodeData(ROLL_TYPE.skill, id),
-                        info1: this.#modToInfo(actorSkills[id]?.mod),
-                        name: nameFilter(name),
-                    }));
-                const sorted = [...actions].sort((a, b) => a.name < b.name ? -1 : 1);
+                this.addGroup(subSkillGroup, skillGroup);
+                this.addActions(subSkills, subSkillGroup);
+            });
 
-                this.addActions(sorted, skillGroup);
-            }
+            skills.sort((a, b) => collator.compare(a.name, b.name));
+            this.addActions(skills, skillGroup);
 
             // add skill utilities
             {
@@ -416,18 +409,40 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 utils.push(areHidden ? {
                     id: 'util-makeVisible',
                     name: Utils.localize('actions.toggleUntrainedSkillsDisabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleUntrainedSkills') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleUntrainedSkills),
                 } : {
                     id: 'util-makeInvisible',
                     name: Utils.localize('actions.toggleUntrainedSkillsEnabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleUntrainedSkills') },
                     encodedValue: this.#_encodeData(ROLL_TYPE.toggleUntrainedSkills),
+                });
+
+                const showGrouped = Settings.categorizeSkills;
+                utils.push(showGrouped ? {
+                    id: 'util-groupSkills',
+                    name: Utils.localize('actions.categorizeSkillsEnabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleCategorizeSkills') },
+                    encodedValue: this.#_encodeData(ROLL_TYPE.toggleCategorizeSkills),
+                } : {
+                    id: 'util-ungroupSkills',
+                    name: Utils.localize('actions.categorizeSkillsDisabled'),
+                    tooltip: { content: Utils.localize('tooltips.toggleCategorizeSkills') },
+                    encodedValue: this.#_encodeData(ROLL_TYPE.toggleCategorizeSkills),
+                });
+
+                utils.push({
+                    id: 'util-toggleFullSubskillNames',
+                    name: Utils.localize(showFullSubskillNames ? 'actions.useShortSubskillName' : 'actions.useFullSubskillName'),
+                    tooltip: { content: Utils.localize('tooltips.toggleFullSubskillNames') },
+                    encodedValue: this.#_encodeData(ROLL_TYPE.toggleFullSubskillNames),
                 });
 
                 this.addActions(utils, GROUP_MAP.skills.groups.utils);
             }
         }
 
-        #_buildConditions() {
+        async #_buildConditions() {
             const actions = pf1.registry.conditions.contents.map(({ id, name, texture }) => {
                 const isEnabled = this.actorData.actors.every((actor) => actor.statuses.has(id));
                 return {
@@ -442,21 +457,18 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             this.addActions(actions, GROUP_MAP.conditions.groups.conditions);
         }
 
+        #_isPreparedSpell = ({ system }) => system.atWill || system.preparation.max > 0;
+
         async #_buildSpells() {
             if (this.actorData.isMulti) {
                 return;
             }
 
             const spellGroup = GROUP_MAP.spells.groups.spells;
-            const allSpells = this.actorData.items
-                .filter((item) => item.type === 'spell');
 
-            const spellbookKeys = Object.keys(this.actorData.actor.system.attributes.spells.spellbooks)
-                .map((key) => ({ key, spellbook: this.actorData.actor.system.attributes.spells.spellbooks[key] }))
-                .filter(({ _key, spellbook }) => spellbook.inUse)
-                .map(({ key, _spellbook }) => key);
+            const spellbookKeys = Object.keys(this.actorData.actor.system.spells);
+            const spellbooks = this.actorData.actor.system.spells;
 
-            const { spellbooks } = this.actorData.actor.system.attributes.spells;
             const levels = Array.from(Array(10).keys());
 
             for (const key of spellbookKeys) {
@@ -465,7 +477,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 if (spellbookKeys.length > 1) {
                     spellbookGroup = {
                         id: `${spellGroup.id}-${key}`,
-                        name: Utils.localize(spellbook.label) || spellbook.name,
+                        name: spellbook.parent.name,
                         type: 'system-derived',
                         settings: { style: 'tab' },
                     };
@@ -476,34 +488,34 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 const basicActions = [
                     {
                         id: `casterLevel-${key}`,
-                        name: Utils.localize('PF1.CasterLevelCheck'),
+                        name: Utils.localize('PF1.CasterLevel.Check'),
                         encodedValue: this.#_encodeData(ROLL_TYPE.casterLevel, 'casterLevel', { book: key }),
                     },
                     {
                         id: `concentration-${key}`,
-                        name: Utils.localize('PF1.ConcentrationCheck'),
+                        name: Utils.localize('PF1.Concentration.Check.Label'),
                         encodedValue: this.#_encodeData(ROLL_TYPE.concentration, 'concentration', { book: key }),
                     },
                 ];
                 this.addActions(basicActions, spellbookGroup);
 
+                const isPrepared = this.#_isPreparedSpell;
                 let prepFilter;
                 switch (Settings.spellPreparation) {
                     case 'allSpells':
                         prepFilter = (_spell) => true;
                         break;
                     case 'allPrepared':
-                        prepFilter = (spell) => !!spell.maxCharges;
+                        prepFilter = isPrepared;
                         break;
                     case 'onlyRemaining':
                     default:
-                        prepFilter = (spell) => (spell.charges || 0) - (spell.slotCost || 0) >= 0;
-                        // todo v10
-                        //prepFilter = (spell) => !!spell.canUse;
+                        prepFilter = (spell) => spell.canUse && (!spellbook.spontaneous || spell.system.atWill
+                            || spell.system.usesSpellPoints || spell.system.level === 0 || !!spellbook.levels[spell.system.level]?.value);
                         break;
                 }
 
-                const bookSpells = allSpells.filter((spell) => spell.system.spellbook === key && prepFilter(spell));
+                const bookSpells = spellbook.items.filter((spell) => prepFilter(spell));
 
                 for (const level of levels) {
                     const levelGroup = {
@@ -512,8 +524,8 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                         type: 'system-derived',
                     };
 
-                    const spellLevel = spellbook.spells[`spell${level}`];
-                    if (level && spellbook.spontaneous && spellLevel.max) {
+                    const spellLevel = spellbook.levels[level];
+                    if (level && spellbook.spontaneous && !spellbook.spellPoints.enabled && spellLevel?.max) {
                         levelGroup.info1 = { text: `${spellLevel.value || 0}/${spellLevel.max}` };
                     }
 
@@ -524,7 +536,19 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                         : { text: spell.maxCharges === Number.POSITIVE_INFINITY ? '' : `${spell.charges}/${spell.maxCharges}` };
 
                     const levelSpells = bookSpells.filter((item) => item.system.level === level);
-                    await this.#_addItemActions(levelSpells, levelGroup, { itemChargeInfo, actionChargeInfo: () => ({}) });
+                    const actionOptions = { itemChargeInfo, actionChargeInfo: () => ({}) };
+                    await this.#_addItemActions(levelSpells.filter(isPrepared), levelGroup, actionOptions);
+
+                    const unprepared = levelSpells.filter((spell) => !isPrepared(spell));
+                    if (unprepared.length) {
+                        const unpreparedGroup = {
+                            id: `${levelGroup.id}-unprepared`,
+                            name: Utils.localize('PF1.Unprepared'),
+                            type: 'system-derived',
+                        };
+                        this.addGroup(unpreparedGroup, levelGroup);
+                        await this.#_addItemActions(unprepared, unpreparedGroup, actionOptions);
+                    }
                 }
             }
         }
@@ -547,7 +571,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 const unusable = this.actorData.unusableItems.filter(filter);
                 const itemGroup = {
                     id: `${parentGroup.id}-unusable`,
-                    name: Utils.localize('PF1.ActivationTypePassive'),
+                    name: Utils.localize('PF1.Activation.Types.passive.many'),
                     type: 'system-derived',
                 };
                 this.addGroup(itemGroup, parentGroup);
@@ -592,11 +616,11 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             const info2 = (_item) => ({});
 
             itemChargeInfo ??= (item) => item.maxCharges && item.maxCharges !== Number.POSITIVE_INFINITY
-                ? { text: `${item.charges}/${item.maxCharges}`, class: 'charged' }
+                ? { text: `${item.charges}/${item.maxCharges}`, class: 'pf-icon pf-battery-pack item-info' }
                 : {};
             actionChargeInfo ??= async (action) => {
                 const { self } = action.uses;
-                const cost = await action.getChargeCost();
+                const cost = (await action.getChargeCost())?.total;
                 const values = [];
                 if (cost) {
                     values.push(cost);
@@ -604,10 +628,31 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 if (action.isSelfCharged && self.max) {
                     values.push(`${self.value}/${self.max}`)
                 }
-                return { text: values.join(', '), class: 'charged' };
+                return values.length ? { text: values.join(', '), class: 'pf-icon pf-battery-pack' } : {};
             }
 
+            const itemActionStatus = (item, action) => {
+                const isSpell = item.type === 'spell';
+                if (isSpell && !this.#_isPreparedSpell(item)) return { cssClass: 'subtle' };
+
+                const spellExpended = isSpell && item.charges <= 0 && (!item.canUse || item.hasFiniteCharges);
+                const itemExpended = item.isCharged && item.charges <= 0;
+                const actions = action ? [action] : Utils.getItemActions(item);
+                const actionsExpended = actions.length ? actions.every((entry) =>
+                    (itemExpended || (entry.isSelfCharged && entry.uses.self.value <= 0)) && entry.autoDeductCharges
+                ) : itemExpended;
+                if (spellExpended || actionsExpended) {
+                    return {
+                        cssClass: 'subtle',
+                        tooltip: { content: Utils.localize('tooltips.noUsesRemaining') },
+                    };
+                }
+
+                return isSpell && !item.canUse ? { cssClass: 'subtle' } : {};
+            };
+
             const mapItemToAction = (item, idType) => ({
+                ...itemActionStatus(item),
                 id: `${item.id}-${idType}-${item.id}`,
                 img: item.img,
                 name: item.name,
@@ -617,9 +662,10 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                 info3: itemChargeInfo(item),
             });
             const mapSubActionToAction = async (item, action, idType, { name } = { name: action.name }) => ({
+                ...itemActionStatus(item, action),
                 id: `${idType}-${item.id}-${action.id}`,
                 img: action.img || item.img,
-                name: name,
+                name,
                 encodedValue: this.#_encodeData(ROLL_TYPE.item, item.id, { subActionId: action.id }),
                 info1: info1(item),
                 info2: info2(item),

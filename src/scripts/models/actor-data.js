@@ -36,15 +36,13 @@ export class ActionBuilderActorData {
 
     get combatant() { return this.combatants[0] || {}; }
     get combatants() {
-        if (this.#_fallbackActor) {
-            return game.combat?.combatants.filter((combatant) => combatant.actor === this.#_fallbackActor) ?? [];
-        }
-
-        const combatantants = game.combat?.combatants ?? [];
-        return combatantants.filter((combatant) => this.actors.find((actor) => combatant.actor === actor));
+        return Utils.getCombatants(game.combat, this.tokens, this.#_fallbackActor);
     }
 
-    get isCurrentCombatant() { return !this.isMulti && this.inCombat && game.combat?.combatant?.id === this.combatant.id; }
+    get isCurrentCombatant() {
+        const currentCombatant = game.combat?.combatant;
+        return !this.isMulti && !!currentCombatant && this.combatants.includes(currentCombatant);
+    }
 
     #_items = null;
     /** @type {ItemPF[]} */
@@ -52,8 +50,8 @@ export class ActionBuilderActorData {
         return this.#_items ??=
             this.actor.items
                 ? this.actor.items
-                    .filter((item) => Utils.canUseItem(item))
-                    .sort((a, b) => a.name < b.name ? -1 : 1)
+                    .filter((item) => item.canUse && item.actions?.size)
+                    .sort((a, b) => pf1.utils.i18n.sortCollator.compare(a.name, b.name))
                 : [];
     }
 
@@ -62,17 +60,9 @@ export class ActionBuilderActorData {
         return this.#_unusableItems ??=
             this.actor.items
                 ? this.actor.items
-                    .filter((item) => !Utils.canUseItem(item))
-                    .sort((a, b) => a.name < b.name ? -1 : 1)
+                    .filter((item) => !item.canUse || !item.actions?.size)
+                    .sort((a, b) => pf1.utils.i18n.sortCollator.compare(a.name, b.name))
                 : [];
-    }
-
-    #_buffs = null;
-    get buffs() {
-        return this.#_buffs ??=
-            this.actor.itemTypes.buff
-                .filter((item) => item.type === 'buff')
-                .sort((a, b) => a.name < b.name ? -1 : 1);
     }
 
     constructor({ actor, token } = { actor: {}, token: {} }) {
@@ -102,10 +92,10 @@ export class RollHandlerActorData extends ActionBuilderActorData {
         super({ actor, token });
 
         if (itemId) {
-            this.item = Utils.getItem(actor, action.actionId);
+            this.item = Utils.getItem(actor, itemId);
 
             if (subActionId) {
-                this.subAction = this.item.actions.find((a) => a.id === subActionId);
+                this.subAction = this.item?.actions?.get(subActionId);
             }
         }
 
